@@ -1,0 +1,6 @@
+{
+  "name": "早押しクイズ大会",
+  "description": "公平な押下時刻判定とリアルタイム採点を備えた、スマホ・iPad対応のクイズ大会早押しアプリ。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

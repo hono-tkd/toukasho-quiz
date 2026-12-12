@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Live quiz tournament state controlling current round, question counter, scoring rules, and buzzer lock status.",
+      "type": "object",
+      "properties": {
+        "roundId": {
+          "type": "integer",
+          "description": "Monotonically increasing internal buzzer round ID."
+        },
+        "questionNumber": {
+          "type": "integer",
+          "description": "Display question count that resets to 0 on full reset."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "judged", "paused"],
+          "description": "Current buzzer availability state."
+        },
+        "roundStartedAtMs": {
+          "type": "integer",
+          "description": "Synchronized server epoch milliseconds when current round opened."
+        },
+        "pointsPerCorrect": {
+          "type": "integer",
+          "description": "Points awarded per correct answer."
+        },
+        "penaltyPerWrong": {
+          "type": "integer",
+          "description": "Points deducted per incorrect answer (floored at 0)."
+        },
+        "lastJudgedRoundId": {
+          "type": "integer",
+          "description": "Most recently judged round number."
+        },
+        "lastWinnerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Client ID of the player judged in the previous round, or empty string."
+        },
+        "lastWinnerName": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Display name of the player judged in the previous round."
+        },
+        "lastOutcome": {
+          "type": "string",
+          "enum": ["none", "correct", "incorrect", "reset"],
+          "description": "Outcome of the most recent organizer action."
+        },
+        "lastPointsDelta": {
+          "type": "integer",
+          "description": "Points added or subtracted in the most recent judgment."
+        },
+        "hostUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Client ID that initialized the tournament."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when tournament was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest tournament state update."
+        }
+      },
+      "required": [
+        "roundId",
+        "questionNumber",
+        "status",
+        "roundStartedAtMs",
+        "pointsPerCorrect",
+        "penaltyPerWrong",
+        "lastJudgedRoundId",
+        "lastWinnerUid",
+        "lastWinnerName",
+        "lastOutcome",
+        "lastPointsDelta",
+        "hostUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Quiz tournament participant profile and cumulative non-negative score.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Device-generated participant ID."
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent tournament ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Participant nickname shown on buzzer and scoreboard."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Participant cumulative score (>= 0) managed by the organizer."
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when participant joined."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["uid", "tournamentId", "displayName", "score", "joinedAt", "updatedAt"]
+    },
+    "Buzz": {
+      "title": "Buzz",
+      "description": "Individual buzz-in record with server-calibrated client press timestamp for fair ordering.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Device-generated ID of the buzzing participant."
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent tournament ID."
+        },
+        "roundId": {
+          "type": "integer",
+          "description": "Round number in which this buzz occurred."
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "Participant display name at the time of buzz."
+        },
+        "clientPressedAtMs": {
+          "type": "integer",
+          "description": "Server-clock-calibrated timestamp in epoch ms when button was pressed."
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Authoritative Firestore server timestamp on document creation."
+        }
+      },
+      "required": ["uid", "tournamentId", "roundId", "playerName", "clientPressedAtMs", "serverCreatedAt"]
+    }
+  },
+  "firestore": {
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Tournament state document (default ID: main)."
+    },
+    "/tournaments/{tournamentId}/players/{playerUid}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Participants and scores within a tournament."
+    },
+    "/tournaments/{tournamentId}/rounds/{roundId}/buzzes/{playerUid}": {
+      "schema": { "$ref": "#/entities/Buzz" },
+      "description": "Fair timestamp-ordered buzz entries scoped per round."
+    }
+  }
+}

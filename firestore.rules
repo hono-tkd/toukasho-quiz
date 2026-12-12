@@ -1,0 +1,190 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmapped paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity Validation Blueprints
+    function isValidTournament(data) {
+      return data.keys().hasAll([
+          'roundId',
+          'questionNumber',
+          'status',
+          'roundStartedAtMs',
+          'pointsPerCorrect',
+          'penaltyPerWrong',
+          'lastJudgedRoundId',
+          'lastWinnerUid',
+          'lastWinnerName',
+          'lastOutcome',
+          'lastPointsDelta',
+          'hostUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'roundId',
+          'questionNumber',
+          'status',
+          'roundStartedAtMs',
+          'pointsPerCorrect',
+          'penaltyPerWrong',
+          'lastJudgedRoundId',
+          'lastWinnerUid',
+          'lastWinnerName',
+          'lastOutcome',
+          'lastPointsDelta',
+          'hostUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.roundId is int && data.roundId >= 1 && data.roundId <= 1000000 &&
+        data.questionNumber is int && data.questionNumber >= 0 && data.questionNumber <= 1000000 &&
+        data.status is string && data.status in ['open', 'judged', 'paused'] &&
+        data.roundStartedAtMs is int &&
+        data.roundStartedAtMs >= 1700000000000 &&
+        data.roundStartedAtMs <= request.time.toMillis() + 300000 &&
+        data.pointsPerCorrect is int && data.pointsPerCorrect >= 1 && data.pointsPerCorrect <= 100 &&
+        data.penaltyPerWrong is int && data.penaltyPerWrong >= 0 && data.penaltyPerWrong <= 100 &&
+        data.lastJudgedRoundId is int && data.lastJudgedRoundId >= 0 && data.lastJudgedRoundId <= 1000000 &&
+        data.lastWinnerUid is string && data.lastWinnerUid.size() <= 128 &&
+        data.lastWinnerName is string && data.lastWinnerName.size() <= 30 &&
+        data.lastOutcome is string && data.lastOutcome in ['none', 'correct', 'incorrect', 'reset'] &&
+        data.lastPointsDelta is int && data.lastPointsDelta >= -100 && data.lastPointsDelta <= 100 &&
+        data.hostUid is string && isValidId(data.hostUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPlayer(data, tournamentId, playerUid) {
+      return data.keys().hasAll(['uid', 'tournamentId', 'displayName', 'score', 'joinedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'tournamentId', 'displayName', 'score', 'joinedAt', 'updatedAt']) &&
+        data.uid is string && isValidId(data.uid) && data.uid == playerUid &&
+        data.tournamentId is string && isValidId(data.tournamentId) && data.tournamentId == tournamentId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+        data.score is int && data.score >= 0 && data.score <= 100000 &&
+        data.joinedAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBuzz(data, tournamentId, playerUid) {
+      return data.keys().hasAll(['uid', 'tournamentId', 'roundId', 'playerName', 'clientPressedAtMs', 'serverCreatedAt']) &&
+        data.keys().hasOnly(['uid', 'tournamentId', 'roundId', 'playerName', 'clientPressedAtMs', 'serverCreatedAt']) &&
+        data.uid is string && isValidId(data.uid) && data.uid == playerUid &&
+        data.tournamentId is string && isValidId(data.tournamentId) && data.tournamentId == tournamentId &&
+        data.roundId is int && data.roundId >= 1 && data.roundId <= 1000000 &&
+        data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 30 &&
+        data.clientPressedAtMs is int &&
+        data.clientPressedAtMs >= request.time.toMillis() - 300000 &&
+        data.clientPressedAtMs <= request.time.toMillis() + 300000 &&
+        data.serverCreatedAt is timestamp &&
+        data.serverCreatedAt == request.time;
+    }
+
+    // Tournaments Collection
+    match /tournaments/{tournamentId} {
+      allow get: if isValidId(tournamentId) && tournamentId == 'main';
+      allow list: if false;
+
+      allow create: if isValidId(tournamentId) && tournamentId == 'main' &&
+        isValidTournament(incoming()) &&
+        incoming().roundId == 1 &&
+        incoming().questionNumber == 0 &&
+        incoming().status == 'open' &&
+        incoming().pointsPerCorrect == 1 &&
+        incoming().penaltyPerWrong == 0 &&
+        incoming().lastJudgedRoundId == 0 &&
+        incoming().lastWinnerUid == '' &&
+        incoming().lastWinnerName == '' &&
+        incoming().lastOutcome == 'none' &&
+        incoming().lastPointsDelta == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(tournamentId) && tournamentId == 'main' &&
+        isValidTournament(incoming()) &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'roundId',
+          'questionNumber',
+          'status',
+          'roundStartedAtMs',
+          'pointsPerCorrect',
+          'penaltyPerWrong',
+          'lastJudgedRoundId',
+          'lastWinnerUid',
+          'lastWinnerName',
+          'lastOutcome',
+          'lastPointsDelta',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      // Players Subcollection
+      match /players/{playerUid} {
+        allow get: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(playerUid);
+        allow list: if isValidId(tournamentId) && tournamentId == 'main' && resource.data.tournamentId == 'main';
+
+        allow create: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(playerUid) &&
+          isValidPlayer(incoming(), tournamentId, playerUid) &&
+          incoming().score == 0 &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tournaments/$(tournamentId));
+
+        allow update: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(playerUid) &&
+          isValidPlayer(incoming(), tournamentId, playerUid) &&
+          incoming().uid == existing().uid &&
+          incoming().tournamentId == existing().tournamentId &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['score', 'updatedAt'])
+          );
+
+        allow delete: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(playerUid);
+      }
+
+      // Per-Round Buzzes Subcollection
+      match /rounds/{roundId}/buzzes/{playerUid} {
+        allow get: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(roundId) && isValidId(playerUid);
+        allow list: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(roundId) &&
+          resource.data.tournamentId == 'main';
+
+        allow create: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(roundId) && isValidId(playerUid) &&
+          isValidBuzz(incoming(), tournamentId, playerUid) &&
+          roundId == string(incoming().roundId) &&
+          exists(/databases/$(database)/documents/tournaments/$(tournamentId)) &&
+          get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.status == 'open' &&
+          incoming().roundId == get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.roundId &&
+          incoming().clientPressedAtMs >= get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.roundStartedAtMs - 10000;
+
+        allow update: if false;
+        allow delete: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(roundId) && isValidId(playerUid);
+      }
+    }
+  }
+}
