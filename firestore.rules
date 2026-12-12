@@ -185,6 +185,19 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(roundId) && isValidId(playerUid);
       }
+
+      // Clock Calibration Subcollection (fallback for static hosting without /api/time)
+      match /clock/{clientId} {
+        allow get: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(clientId);
+        allow list: if false;
+        allow create, update: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(clientId) &&
+          incoming().keys().hasAll(['uid', 'updatedAt']) &&
+          incoming().keys().hasOnly(['uid', 'updatedAt']) &&
+          incoming().uid is string && isValidId(incoming().uid) && incoming().uid == clientId &&
+          incoming().updatedAt is timestamp &&
+          incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
     }
   }
 }

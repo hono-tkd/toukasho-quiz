@@ -1,11 +1,12 @@
 const VOLUME_STORAGE_KEY = 'quiz_buzzer_volume_pct';
 const DEFAULT_VOLUME_PCT = 85;
 
+const BASE = import.meta.env.BASE_URL || './';
 const AUDIO_PATHS = {
-  correct: '/assets/aistudio/Quiz-Ding_Dong02-2_Fast-Single__c65567ab.mp3',
-  incorrect: '/assets/aistudio/Quiz-Buzzer02-1_Mid__39b94520.mp3',
-  buzz: '/assets/aistudio/Quiz-Button04-1_Fast__71d0882b.mp3',
-  drumroll: '/assets/aistudio/Quiz-Results01-1_22f1dc0f.mp3',
+  correct: `${BASE}assets/aistudio/Quiz-Ding_Dong02-2_Fast-Single__c65567ab.mp3`,
+  incorrect: `${BASE}assets/aistudio/Quiz-Buzzer02-1_Mid__39b94520.mp3`,
+  buzz: `${BASE}assets/aistudio/Quiz-Button04-1_Fast__71d0882b.mp3`,
+  drumroll: `${BASE}assets/aistudio/Quiz-Results01-1_22f1dc0f.mp3`,
 } as const;
 
 export type SoundKey = keyof typeof AUDIO_PATHS;

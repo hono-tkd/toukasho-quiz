@@ -165,6 +165,25 @@
         }
       },
       "required": ["uid", "tournamentId", "roundId", "playerName", "clientPressedAtMs", "serverCreatedAt"]
+    },
+    "ClockPing": {
+      "title": "ClockPing",
+      "description": "Lightweight timestamp probe for static-hosted cross-device clock calibration.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Client device ID."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp used to compute device clock offset."
+        }
+      },
+      "required": ["uid", "updatedAt"]
     }
   },
   "firestore": {
@@ -179,6 +198,10 @@
     "/tournaments/{tournamentId}/rounds/{roundId}/buzzes/{playerUid}": {
       "schema": { "$ref": "#/entities/Buzz" },
       "description": "Fair timestamp-ordered buzz entries scoped per round."
+    },
+    "/tournaments/{tournamentId}/clock/{clientId}": {
+      "schema": { "$ref": "#/entities/ClockPing" },
+      "description": "Fallback server clock calibration document when no backend API is present."
     }
   }
 }
