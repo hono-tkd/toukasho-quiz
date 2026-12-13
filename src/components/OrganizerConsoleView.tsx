@@ -84,14 +84,15 @@ export function OrganizerConsoleView({
 
   // Automatically ring the buzz sound on the organizer device when enabled
   useEffect(() => {
-    if (!tournament) return;
-    if (sortedBuzzes.length > 0 && lastRungRoundIdRef.current !== tournament.roundId) {
+    if (!tournament || sortedBuzzes.length === 0) return;
+    if (sortedBuzzes[0].roundId !== tournament.roundId) return;
+    if (lastRungRoundIdRef.current !== tournament.roundId) {
       lastRungRoundIdRef.current = tournament.roundId;
       if (ownerBuzzSoundEnabled) {
         playBuzzSound();
       }
     }
-  }, [tournament?.roundId, sortedBuzzes.length, ownerBuzzSoundEnabled]);
+  }, [tournament?.roundId, sortedBuzzes, ownerBuzzSoundEnabled]);
 
   const handleToggleOrganizerBuzzSound = () => {
     const next = !ownerBuzzSoundEnabled;

@@ -177,7 +177,7 @@ function playSound(key: SoundKey, onEnded?: () => void): void {
 
   const { ctx, output } = audio;
   const cached = decodedBuffers.get(key);
-  if (cached) {
+  if (cached && ctx.state === 'running') {
     const source = ctx.createBufferSource();
     source.buffer = cached;
     source.connect(output);
@@ -197,7 +197,7 @@ function playSound(key: SoundKey, onEnded?: () => void): void {
     return;
   }
 
-  // First-time playback while decoding: use HTMLAudio immediately & decode in background for 0ms future taps
+  // Fallback HTMLAudio if buffer isn't decoded yet or AudioContext is suspended (never queue delayed WebAudio)
   const htmlEl = playFallbackHtmlAudio(key, onEnded);
   if (key === 'drumroll' && htmlEl) {
     stopDrumrollSound();

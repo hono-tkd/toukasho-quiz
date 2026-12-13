@@ -166,8 +166,8 @@ export function useTournamentSync(options: UseTournamentSyncOptions = {}) {
 
   const currentRoundId = tournament?.roundId ?? null;
   useEffect(() => {
+    setRoundBuzzes([]);
     if (currentRoundId === null) {
-      setRoundBuzzes([]);
       return;
     }
 
@@ -194,7 +194,11 @@ export function useTournamentSync(options: UseTournamentSyncOptions = {}) {
     return unsubscribe;
   }, [currentRoundId]);
 
-  const sortedBuzzes = sortBuzzesFairly(roundBuzzes);
+  const activeRoundBuzzes =
+    currentRoundId === null
+      ? []
+      : roundBuzzes.filter((b) => b.roundId === currentRoundId);
+  const sortedBuzzes = sortBuzzesFairly(activeRoundBuzzes);
 
   return {
     clientId,
