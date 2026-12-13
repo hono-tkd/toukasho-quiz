@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   Square,
   Trash2,
@@ -208,7 +209,7 @@ export function OrganizerConsoleView({
   };
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900 pb-safe">
+    <div className="min-h-dvh bg-slate-50 text-slate-900 flex flex-col pb-safe">
       {/* Top Bar with edge-mounted Reset All button */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 pt-safe">
         <div className="max-w-6xl mx-auto min-h-[56px] flex items-center justify-between gap-3">
@@ -240,7 +241,8 @@ export function OrganizerConsoleView({
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7 flex flex-col justify-between gap-6">
+        <div className="space-y-6">
         {actionError && (
           <div className="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl px-4 py-3 text-sm font-medium">
             {actionError}
@@ -585,10 +587,23 @@ export function OrganizerConsoleView({
             )}
           </section>
         </div>
+        </div>
 
-        <p className="text-xs text-slate-400 text-right font-mono-num">
-          時刻同期: {clockState.synced ? `完了 (RTT ${clockState.rttMs}ms)` : 'ローカル基準'}
-        </p>
+        {/* Lower utility area (fills spare space on iPad with easy reload button) */}
+        <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="min-h-[48px] px-5 rounded-2xl border border-slate-300 bg-white hover:bg-slate-100 active:scale-[0.98] text-slate-700 text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-transform"
+          >
+            <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>画面を再読み込み</span>
+          </button>
+
+          <p className="text-xs text-slate-400 font-mono-num">
+            時刻同期: {clockState.synced ? `完了 (RTT ${clockState.rttMs}ms)` : 'ローカル基準'}
+          </p>
+        </div>
       </main>
 
       {/* In-app Reset All Confirmation Modal */}

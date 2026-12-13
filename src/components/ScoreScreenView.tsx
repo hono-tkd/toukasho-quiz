@@ -45,14 +45,28 @@ export function ScoreScreenView({
 
   const winnerBuzz = sortedBuzzes.length > 0 ? sortedBuzzes[0] : null;
   const questionNumber = tournament?.questionNumber ?? 0;
+  const playerCount = orderedPlayers.length;
   const maxScore = orderedPlayers.reduce((max, p) => Math.max(max, Math.max(0, p.score)), 0);
 
-  // Dynamically fit stacked □ blocks to the stage without overflowing
-  const stepPoints = maxScore > 24 ? Math.ceil(maxScore / 20) : 1;
-  const useCompactBlocks = maxScore > 12;
+  // Dynamically fit stacked □ blocks to ~12 columns and viewport height without overflowing
+  const stepPoints = maxScore > 20 ? Math.ceil(maxScore / 18) : 1;
+  const useCompactBlocks = maxScore > 9;
+
+  const blockSizeClass =
+    playerCount >= 10
+      ? useCompactBlocks
+        ? 'w-6 h-4 sm:w-8 sm:h-5 md:w-10 md:h-5 border-2'
+        : 'w-7 h-7 sm:w-9 sm:h-9 md:w-11 md:h-11 border-2 sm:border-[3px]'
+      : playerCount >= 7
+        ? useCompactBlocks
+          ? 'w-7 h-4 sm:w-10 sm:h-5 md:w-12 md:h-5 border-2'
+          : 'w-8 h-8 sm:w-11 sm:h-11 md:w-12 md:h-12 border-[3px]'
+        : useCompactBlocks
+          ? 'w-9 h-4 sm:w-12 sm:h-5 md:w-14 md:h-5 border-2'
+          : 'w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 border-[3px]';
 
   return (
-    <div className="min-h-dvh bg-white text-slate-900 flex flex-col justify-between px-4 sm:px-8 pt-safe pb-safe select-none">
+    <div className="min-h-dvh bg-white text-slate-900 flex flex-col justify-between px-3 sm:px-6 pt-safe pb-safe select-none">
       {/* Slim Broadcast Header */}
       <header className="w-full max-w-7xl mx-auto min-h-[56px] flex items-center justify-between gap-4 border-b border-slate-200 py-2">
         <div className="flex items-center gap-4 min-w-0">
@@ -103,8 +117,8 @@ export function ScoreScreenView({
         </div>
       </header>
 
-      {/* Main Stage: Stacked □ Blocks Growing Upward Above Each Participant Name */}
-      <main className="flex-1 w-full max-w-7xl mx-auto flex flex-col justify-end py-6 sm:py-10 min-h-0">
+      {/* Main Stage: Stacked □ Blocks Growing Upward Above Each Vertical Nameplate */}
+      <main className="flex-1 w-full max-w-7xl mx-auto flex flex-col justify-end py-4 sm:py-6 min-h-0">
         {orderedPlayers.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2">
             <p className="font-display text-2xl sm:text-3xl font-bold text-slate-800">
@@ -115,7 +129,7 @@ export function ScoreScreenView({
             </p>
           </div>
         ) : (
-          <div className="flex items-end justify-center gap-3 sm:gap-7 md:gap-10 w-full overflow-x-auto pb-2">
+          <div className="flex items-end justify-center gap-1 sm:gap-2.5 md:gap-4 w-full overflow-x-auto pb-1">
             {orderedPlayers.map((p) => {
               const safeScore = Math.max(0, p.score);
               const isAnswering = winnerBuzz?.uid === p.uid;
@@ -126,22 +140,28 @@ export function ScoreScreenView({
               return (
                 <div
                   key={p.uid}
-                  className={`flex flex-col items-center justify-end min-w-[72px] sm:min-w-[104px] flex-1 max-w-[176px] rounded-2xl px-2 pt-3 pb-2 transition-colors ${
+                  className={`flex flex-col items-center justify-end min-w-[42px] sm:min-w-[56px] flex-1 max-w-[140px] rounded-2xl px-0.5 sm:px-1.5 pt-2 pb-1.5 transition-colors ${
                     isAnswering
                       ? 'bg-red-50 ring-2 ring-red-500'
                       : 'bg-transparent'
                   }`}
                 >
                   {/* Answering indicator & numeric score above the stack */}
-                  <div className="mb-3 flex flex-col items-center gap-1 text-center">
+                  <div className="mb-2 sm:mb-3 flex flex-col items-center gap-0.5 text-center">
                     {isAnswering && (
-                      <span className="text-xs sm:text-sm font-extrabold tracking-wide text-red-600 whitespace-nowrap">
+                      <span className="text-[11px] sm:text-sm font-extrabold tracking-wide text-red-600 whitespace-nowrap">
                         回答権
                       </span>
                     )}
-                    <span className="font-mono-num text-xl sm:text-3xl font-black text-slate-900 tabular-nums whitespace-nowrap">
+                    <span
+                      className={`font-mono-num font-black text-slate-900 tabular-nums whitespace-nowrap ${
+                        playerCount >= 10
+                          ? 'text-base sm:text-xl md:text-2xl'
+                          : 'text-xl sm:text-2xl md:text-3xl'
+                      }`}
+                    >
                       {safeScore}
-                      <span className="text-xs sm:text-base font-bold text-slate-500 ml-0.5">
+                      <span className="text-[11px] sm:text-sm font-bold text-slate-500 ml-0.5">
                         点
                       </span>
                     </span>
@@ -149,17 +169,13 @@ export function ScoreScreenView({
 
                   {/* Stacked □ blocks growing upward from baseline, connected edge-to-edge */}
                   <div
-                    className="flex flex-col-reverse items-center justify-start min-h-[48px]"
+                    className="flex flex-col-reverse items-center justify-start min-h-[32px]"
                     aria-label={`${p.displayName} ${safeScore}点`}
                   >
                     {Array.from({ length: blockCount }).map((_, idx) => (
                       <div
                         key={idx}
-                        className={`${
-                          useCompactBlocks
-                            ? 'w-9 h-4 sm:w-12 sm:h-5 md:w-14 md:h-5 border-2'
-                            : 'w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 border-[3px]'
-                        } ${idx > 0 ? 'border-b-0' : ''} ${
+                        className={`${blockSizeClass} ${idx > 0 ? 'border-b-0' : ''} ${
                           isAnswering
                             ? 'border-red-600 bg-red-100'
                             : 'border-slate-900 bg-sky-100'
@@ -168,7 +184,9 @@ export function ScoreScreenView({
                     ))}
                     {hasRemainderBlock && (
                       <div
-                        className={`w-9 h-2.5 sm:w-12 sm:h-3 md:w-14 md:h-3 border-2 border-dashed ${
+                        className={`${
+                          playerCount >= 10 ? 'w-6 sm:w-8 md:w-10' : 'w-9 sm:w-12 md:w-14'
+                        } h-2.5 sm:h-3 border-2 border-dashed ${
                           blockCount > 0 ? 'border-b-0' : ''
                         } ${
                           isAnswering
@@ -179,12 +197,14 @@ export function ScoreScreenView({
                     )}
                   </div>
 
-                  {/* Baseline & Participant Nameplate (A, B, C...) */}
-                  <div className="w-full mt-3 pt-3 border-t-2 border-slate-800 text-center">
+                  {/* Baseline & Vertical Participant Nameplate */}
+                  <div className="w-full mt-2.5 pt-2.5 border-t-2 border-slate-800 flex justify-center h-28 sm:h-36 md:h-40 overflow-hidden">
                     <p
-                      className={`font-display text-lg sm:text-2xl md:text-3xl font-black tracking-tight truncate px-1 ${
-                        isAnswering ? 'text-red-700' : 'text-slate-900'
-                      }`}
+                      className={`writing-vertical font-display font-black tracking-wider leading-tight text-left ${
+                        playerCount >= 10
+                          ? 'text-sm sm:text-lg md:text-xl'
+                          : 'text-base sm:text-xl md:text-2xl'
+                      } ${isAnswering ? 'text-red-700' : 'text-slate-900'}`}
                       title={p.displayName}
                     >
                       {p.displayName}

@@ -30,3 +30,8 @@
 .pt-safe {
   padding-top: max(0.75rem, env(safe-area-inset-top));
 }
+
+.writing-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
