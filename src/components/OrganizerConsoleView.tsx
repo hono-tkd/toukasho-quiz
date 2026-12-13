@@ -459,7 +459,7 @@ export function OrganizerConsoleView({
                     <h2 className="text-xs font-bold text-slate-500">
                       押下時刻順（公平なタイムスタンプ判定）
                     </h2>
-                    <ul className="divide-y divide-slate-100">
+                    <ul className="divide-y divide-slate-100 max-h-44 overflow-y-auto overscroll-contain pr-1">
                       {sortedBuzzes.map((buzz, index) => {
                         const diffSec =
                           (buzz.clientPressedAtMs - winnerBuzz.clientPressedAtMs) / 1000;
@@ -536,10 +536,10 @@ export function OrganizerConsoleView({
             )}
           </section>
 
-          {/* Right Column: Clean Participant Scoreboard (No ±1 buttons, floored at 0) */}
-          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-100">
-              <h2 className="font-display text-lg font-bold text-slate-900">
+          {/* Right Column: Compact Scrollable Participant Scoreboard (No ±1 buttons, floored at 0) */}
+          <section className="lg:col-span-5 bg-white border border-slate-200 rounded-3xl p-4 sm:p-5 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3 pb-2.5 border-b border-slate-100 shrink-0">
+              <h2 className="font-display text-base sm:text-lg font-bold text-slate-900">
                 参加者スコア一覧
               </h2>
               <span className="text-xs font-mono-num text-slate-500">
@@ -548,27 +548,27 @@ export function OrganizerConsoleView({
             </div>
 
             {sortedPlayers.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">
+              <p className="py-6 text-center text-sm text-slate-500">
                 まだ参加者が登録されていません。参加者が回答画面で名前を入れてスタートするとここに表示されます。
               </p>
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-slate-100 max-h-[38dvh] lg:max-h-[430px] overflow-y-auto overscroll-contain pr-1">
                 {sortedPlayers.map((p, idx) => {
                   const isBuzzedFirst = winnerBuzz?.uid === p.uid;
                   const safeScore = Math.max(0, p.score);
                   return (
                     <li
                       key={p.uid}
-                      className={`py-3.5 flex items-center justify-between gap-3 ${
-                        isBuzzedFirst ? 'bg-red-50/60 -mx-3 px-3 rounded-xl' : ''
+                      className={`py-2.5 px-2.5 flex items-center justify-between gap-3 ${
+                        isBuzzedFirst ? 'bg-red-50/70 rounded-xl' : ''
                       }`}
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <span className="font-mono-num text-xs font-bold text-slate-400 w-5 shrink-0">
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <p className="text-base font-bold text-slate-900 truncate">
+                          <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
                             {p.displayName}
                           </p>
                           {isBuzzedFirst && (
@@ -577,7 +577,7 @@ export function OrganizerConsoleView({
                         </div>
                       </div>
 
-                      <span className="font-mono-num text-lg sm:text-xl font-extrabold text-slate-900 whitespace-nowrap shrink-0">
+                      <span className="font-mono-num text-base sm:text-lg font-extrabold text-slate-900 whitespace-nowrap shrink-0">
                         {safeScore}点
                       </span>
                     </li>
