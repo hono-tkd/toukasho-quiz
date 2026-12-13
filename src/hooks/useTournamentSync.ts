@@ -7,37 +7,28 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { ErrorBoundary } from './components/ErrorBoundary';
-import { OrganizerConsoleView } from './components/OrganizerConsoleView';
-import { PlayerBuzzerView } from './components/PlayerBuzzerView';
-import { syncServerClock } from './lib/clockSync';
+import { syncServerClock } from '../lib/clockSync';
 import {
   db,
   getOrCreateClientId,
   handleFirestoreError,
   OperationType,
   TOURNAMENT_ID,
-} from './lib/firebase';
-import { ensureTournamentExists, sortBuzzesFairly } from './lib/quizService';
-import { getVolumePercent, setVolumePercent } from './lib/sound';
-import type { BuzzDoc, PlayerDoc, TournamentDoc } from './types/quiz';
+} from '../lib/firebase';
+import { ensureTournamentExists, sortBuzzesFairly } from '../lib/quizService';
+import { getVolumePercent, setVolumePercent } from '../lib/sound';
+import type { BuzzDoc, PlayerDoc, TournamentDoc } from '../types/quiz';
 
-type AppMode = 'player' | 'host';
-
-function getInitialMode(): AppMode {
-  if (typeof window === 'undefined') return 'player';
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('mode') === 'host' || window.location.hash === '#host') {
-    return 'host';
-  }
-  return 'player';
+interface UseTournamentSyncOptions {
+  subscribeAllPlayers?: boolean;
+  subscribeMyPlayer?: boolean;
 }
 
-function QuizAppContent() {
-  const [mode, setMode] = useState<AppMode>(getInitialMode);
+export function useTournamentSync(options: UseTournamentSyncOptions = {}) {
+  const { subscribeAllPlayers = false, subscribeMyPlayer = false } = options;
+
   const [clientId] = useState<string>(() => getOrCreateClientId());
   const [volumePct, setVolumePctState] = useState<number>(() => getVolumePercent());
-
   const [tournament, setTournament] = useState<TournamentDoc | null>(null);
   const [myPlayer, setMyPlayer] = useState<PlayerDoc | null>(null);
   const [playerLoaded, setPlayerLoaded] = useState<boolean>(false);
@@ -66,7 +57,6 @@ function QuizAppContent() {
     }
   };
 
-  // Synchronize clock first, then ensure tournament exists
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -90,15 +80,19 @@ function QuizAppContent() {
         void syncServerClock();
       }
     };
+    const onOnline = () => {
+      void syncServerClock();
+    };
     document.addEventListener('visibilitychange', onVisChange);
+    window.addEventListener('online', onOnline);
     return () => {
       active = false;
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisChange);
+      window.removeEventListener('online', onOnline);
     };
   }, [clientId]);
 
-  // Listen to Tournament state
   useEffect(() => {
     const path = `tournaments/${TOURNAMENT_ID}`;
     const ref = doc(db, 'tournaments', TOURNAMENT_ID);
@@ -119,8 +113,8 @@ function QuizAppContent() {
     return unsubscribe;
   }, []);
 
-  // Listen to current participant's own doc
   useEffect(() => {
+    if (!subscribeMyPlayer) return;
     const path = `tournaments/${TOURNAMENT_ID}/players/${clientId}`;
     const ref = doc(db, 'tournaments', TOURNAMENT_ID, 'players', clientId);
     const unsubscribe = onSnapshot(
@@ -139,11 +133,10 @@ function QuizAppContent() {
     );
 
     return unsubscribe;
-  }, [clientId]);
+  }, [clientId, subscribeMyPlayer]);
 
-  // Listen to all participants (Organizer Console) with matching where clause
   useEffect(() => {
-    if (mode !== 'host') {
+    if (!subscribeAllPlayers) {
       setAllPlayers([]);
       return;
     }
@@ -169,9 +162,8 @@ function QuizAppContent() {
     );
 
     return unsubscribe;
-  }, [mode]);
+  }, [subscribeAllPlayers]);
 
-  // Listen to current round buzzes under per-round subcollection
   const currentRoundId = tournament?.roundId ?? null;
   useEffect(() => {
     if (currentRoundId === null) {
@@ -202,50 +194,16 @@ function QuizAppContent() {
     return unsubscribe;
   }, [currentRoundId]);
 
-  const switchMode = (nextMode: AppMode) => {
-    setMode(nextMode);
-    if (typeof window !== 'undefined') {
-      window.history.replaceState(
-        null,
-        '',
-        nextMode === 'host' ? '#host' : window.location.pathname,
-      );
-    }
-  };
-
   const sortedBuzzes = sortBuzzesFairly(roundBuzzes);
 
-  if (mode === 'host') {
-    return (
-      <OrganizerConsoleView
-        tournament={tournament}
-        players={allPlayers}
-        sortedBuzzes={sortedBuzzes}
-        volumePct={volumePct}
-        onChangeVolume={handleChangeVolume}
-        onSwitchToPlayer={() => switchMode('player')}
-      />
-    );
-  }
-
-  return (
-    <PlayerBuzzerView
-      clientId={clientId}
-      tournament={tournament}
-      player={myPlayer}
-      playerLoaded={playerLoaded}
-      sortedBuzzes={sortedBuzzes}
-      volumePct={volumePct}
-      onChangeVolume={handleChangeVolume}
-      onSwitchToHost={() => switchMode('host')}
-    />
-  );
-}
-
-export default function App() {
-  return (
-    <ErrorBoundary>
-      <QuizAppContent />
-    </ErrorBoundary>
-  );
+  return {
+    clientId,
+    volumePct,
+    onChangeVolume: handleChangeVolume,
+    tournament,
+    myPlayer,
+    playerLoaded,
+    allPlayers,
+    sortedBuzzes,
+  };
 }

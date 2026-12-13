@@ -4,7 +4,7 @@ import { Lock, RotateCcw, Settings } from 'lucide-react';
 import { getSyncedNowMs } from '../lib/clockSync';
 import { MAX_DISPLAY_NAME_LENGTH } from '../lib/firebase';
 import { registerOrUpdatePlayerName, sanitizeDisplayName, submitBuzz } from '../lib/quizService';
-import { playBuzzSound } from '../lib/sound';
+import { playBuzzSound, unlockQuizAudio } from '../lib/sound';
 import { VolumeBar } from './VolumeBar';
 import type { BuzzDoc, PlayerDoc, TournamentDoc } from '../types/quiz';
 
@@ -16,7 +16,6 @@ interface PlayerBuzzerViewProps {
   sortedBuzzes: BuzzDoc[];
   volumePct: number;
   onChangeVolume: (next: number) => void;
-  onSwitchToHost: () => void;
 }
 
 export function PlayerBuzzerView({
@@ -27,15 +26,25 @@ export function PlayerBuzzerView({
   sortedBuzzes,
   volumePct,
   onChangeVolume,
-  onSwitchToHost,
 }: PlayerBuzzerViewProps) {
   const [nameInput, setNameInput] = useState<string>('');
   const [isReadyScreen, setIsReadyScreen] = useState<boolean>(false);
   const [isSubmittingName, setIsSubmittingName] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [buzzError, setBuzzError] = useState<string | null>(null);
   const [localPressedRound, setLocalPressedRound] = useState<number | null>(null);
 
   const buzzLockRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const unlock = () => {
+      void unlockQuizAudio();
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true, once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+    };
+  }, []);
 
   useEffect(() => {
     if (player?.displayName) {
@@ -54,6 +63,7 @@ export function PlayerBuzzerView({
   useEffect(() => {
     if (tournament && localPressedRound !== null && tournament.roundId !== localPressedRound) {
       setLocalPressedRound(null);
+      setBuzzError(null);
     }
     if (tournament && buzzLockRef.current !== null && tournament.roundId !== buzzLockRef.current) {
       buzzLockRef.current = null;
@@ -63,6 +73,7 @@ export function PlayerBuzzerView({
   const handleStart = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    void unlockQuizAudio();
 
     const cleaned = sanitizeDisplayName(nameInput);
     if (!cleaned) {
@@ -101,9 +112,11 @@ export function PlayerBuzzerView({
     if (!tournament || isLocked) return;
     if (buzzLockRef.current === tournament.roundId) return;
 
-    buzzLockRef.current = tournament.roundId;
+    const targetRoundId = tournament.roundId;
+    buzzLockRef.current = targetRoundId;
+    setBuzzError(null);
     const pressedAtMs = getSyncedNowMs();
-    setLocalPressedRound(tournament.roundId);
+    setLocalPressedRound(targetRoundId);
     playBuzzSound();
 
     const activeName =
@@ -112,9 +125,25 @@ export function PlayerBuzzerView({
     void submitBuzz({
       uid: clientId,
       playerName: activeName,
-      roundId: tournament.roundId,
+      roundId: targetRoundId,
       pressedAtMs,
-    });
+    })
+      .then((result) => {
+        if (result !== 'accepted' && buzzLockRef.current === targetRoundId) {
+          buzzLockRef.current = null;
+          setLocalPressedRound((prev) => (prev === targetRoundId ? null : prev));
+          if (result === 'error') {
+            setBuzzError('送信に失敗しました。もう一度押してください。');
+          }
+        }
+      })
+      .catch(() => {
+        if (buzzLockRef.current === targetRoundId) {
+          buzzLockRef.current = null;
+          setLocalPressedRound((prev) => (prev === targetRoundId ? null : prev));
+          setBuzzError('通信エラーが発生しました。もう一度押してください。');
+        }
+      });
   };
 
   if (!isReadyScreen || !player) {
@@ -124,13 +153,12 @@ export function PlayerBuzzerView({
           <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             早押しクイズ大会
           </span>
-          <button
-            type="button"
-            onClick={onSwitchToHost}
-            className="min-h-[44px] px-2 text-sm font-medium text-slate-600 hover:text-slate-900 underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
+          <a
+            href="./owner.html"
+            className="min-h-[44px] px-2 inline-flex items-center text-sm font-medium text-slate-600 hover:text-slate-900 underline underline-offset-4 whitespace-nowrap shrink-0"
           >
             主催者ページ
-          </button>
+          </a>
         </header>
 
         <main className="max-w-md w-full mx-auto bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-6">
@@ -237,18 +265,22 @@ export function PlayerBuzzerView({
           <span className="font-mono-num text-slate-400 whitespace-nowrap">問題数 {questionNumber}</span>
         </div>
 
-        <button
-          type="button"
-          onClick={onSwitchToHost}
-          className="min-h-[44px] px-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-300 whitespace-nowrap shrink-0 cursor-pointer"
+        <a
+          href="./owner.html"
+          className="min-h-[44px] px-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-300 whitespace-nowrap shrink-0"
           aria-label="主催者ページ"
         >
           <Settings className="w-3.5 h-3.5" aria-hidden="true" />
           <span>主催者</span>
-        </button>
+        </a>
       </div>
 
-      <main className="flex-1 flex flex-col items-center justify-center py-4">
+      <main className="flex-1 flex flex-col items-center justify-center py-4 gap-3">
+        {buzzError && (
+          <p className="text-xs font-semibold text-rose-300 bg-rose-950/70 border border-rose-700 rounded-xl px-3.5 py-2">
+            {buzzError}
+          </p>
+        )}
         <button
           type="button"
           disabled={isLocked}

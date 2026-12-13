@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
   Disc3,
   Minus,
+  Monitor,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Square,
   Trash2,
+  Volume2,
   X,
 } from 'lucide-react';
 import { getClockSyncState } from '../lib/clockSync';
@@ -21,10 +23,14 @@ import {
   setTournamentStatus,
 } from '../lib/quizService';
 import {
+  isAudioUnlocked,
+  playBuzzSound,
   playCorrectSound,
   playDrumrollSound,
   playIncorrectSound,
+  playVolumePreviewSound,
   stopDrumrollSound,
+  unlockQuizAudio,
 } from '../lib/sound';
 import { VolumeBar } from './VolumeBar';
 import type { BuzzDoc, PlayerDoc, TournamentDoc } from '../types/quiz';
@@ -35,7 +41,6 @@ interface OrganizerConsoleViewProps {
   sortedBuzzes: BuzzDoc[];
   volumePct: number;
   onChangeVolume: (next: number) => void;
-  onSwitchToPlayer: () => void;
 }
 
 export function OrganizerConsoleView({
@@ -44,18 +49,46 @@ export function OrganizerConsoleView({
   sortedBuzzes,
   volumePct,
   onChangeVolume,
-  onSwitchToPlayer,
 }: OrganizerConsoleViewProps) {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [showResetAllModal, setShowResetAllModal] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isDrumrollPlaying, setIsDrumrollPlaying] = useState<boolean>(false);
+  const [audioReady, setAudioReady] = useState<boolean>(() => isAudioUnlocked());
+
+  const lastRungRoundIdRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const handleUnlock = () => {
+      void unlockQuizAudio().then((ok) => {
+        if (ok) {
+          setAudioReady(true);
+        }
+      });
+    };
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock, { passive: true });
     return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
       stopDrumrollSound();
     };
   }, []);
+
+  // Automatically ring the buzz sound on the organizer device when a participant buzzes in
+  useEffect(() => {
+    if (!tournament) return;
+    if (sortedBuzzes.length > 0 && lastRungRoundIdRef.current !== tournament.roundId) {
+      lastRungRoundIdRef.current = tournament.roundId;
+      playBuzzSound();
+    }
+  }, [tournament?.roundId, sortedBuzzes.length]);
+
+  const handleEnableSoundNow = async () => {
+    const ok = await unlockQuizAudio();
+    setAudioReady(ok);
+    playVolumePreviewSound();
+  };
 
   const handleToggleDrumroll = () => {
     if (isDrumrollPlaying) {
@@ -161,20 +194,28 @@ export function OrganizerConsoleView({
     <div className="min-h-dvh bg-slate-50 text-slate-900 pb-safe">
       {/* Top Bar with edge-mounted Reset All button */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 pt-safe">
-        <div className="max-w-6xl mx-auto min-h-[56px] flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto min-h-[56px] flex items-center justify-between gap-3">
           <span className="font-display text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             主催者ページ
           </span>
 
-          <nav className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={onSwitchToPlayer}
-              className="min-h-[44px] px-2 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+          <nav className="flex items-center gap-3 sm:gap-5">
+            <a
+              href="./index.html"
+              className="min-h-[44px] px-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
             >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              <span>回答画面へ</span>
-            </button>
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>回答画面</span>
+            </a>
+            <a
+              href="./score.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] px-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-800 hover:text-red-600 whitespace-nowrap shrink-0"
+            >
+              <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>得点スクリーン</span>
+            </a>
           </nav>
 
           <button
@@ -212,27 +253,40 @@ export function OrganizerConsoleView({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleToggleDrumroll}
-            className={`min-h-[48px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-transform active:scale-[0.98] cursor-pointer ${
-              isDrumrollPlaying
-                ? 'bg-slate-900 text-white hover:bg-slate-800'
-                : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
-            }`}
-          >
-            {isDrumrollPlaying ? (
-              <>
-                <Square className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
-                <span>ドラムロール停止</span>
-              </>
-            ) : (
-              <>
-                <Disc3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>ドラムロール</span>
-              </>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {!audioReady && (
+              <button
+                type="button"
+                onClick={() => void handleEnableSoundNow()}
+                className="min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>解答音を有効にする</span>
+              </button>
             )}
-          </button>
+
+            <button
+              type="button"
+              onClick={handleToggleDrumroll}
+              className={`min-h-[48px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-transform active:scale-[0.98] cursor-pointer ${
+                isDrumrollPlaying
+                  ? 'bg-slate-900 text-white hover:bg-slate-800'
+                  : 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+              }`}
+            >
+              {isDrumrollPlaying ? (
+                <>
+                  <Square className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+                  <span>ドラムロール停止</span>
+                </>
+              ) : (
+                <>
+                  <Disc3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>ドラムロール</span>
+                </>
+              )}
+            </button>
+          </div>
         </section>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

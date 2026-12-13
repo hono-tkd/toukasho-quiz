@@ -130,6 +130,26 @@ export function preloadQuizSounds(): void {
   });
 }
 
+export function isAudioUnlocked(): boolean {
+  return Boolean(audioCtx && audioCtx.state === 'running');
+}
+
+export async function unlockQuizAudio(): Promise<boolean> {
+  const audio = ensureAudioContext();
+  if (!audio) return false;
+  try {
+    if (audio.ctx.state === 'suspended') {
+      await audio.ctx.resume();
+    }
+    await Promise.all(
+      (Object.keys(AUDIO_PATHS) as SoundKey[]).map((key) => getDecodedBuffer(key, audio.ctx)),
+    );
+    return audio.ctx.state === 'running';
+  } catch {
+    return false;
+  }
+}
+
 function playFallbackHtmlAudio(key: SoundKey, onEnded?: () => void): HTMLAudioElement | null {
   if (typeof Audio === 'undefined') return null;
   const el = new Audio(AUDIO_PATHS[key]);

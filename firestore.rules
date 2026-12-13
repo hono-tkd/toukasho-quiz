@@ -179,8 +179,7 @@ service cloud.firestore {
           roundId == string(incoming().roundId) &&
           exists(/databases/$(database)/documents/tournaments/$(tournamentId)) &&
           get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.status == 'open' &&
-          incoming().roundId == get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.roundId &&
-          incoming().clientPressedAtMs >= get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.roundStartedAtMs - 10000;
+          incoming().roundId == get(/databases/$(database)/documents/tournaments/$(tournamentId)).data.roundId;
 
         allow update: if false;
         allow delete: if isValidId(tournamentId) && tournamentId == 'main' && isValidId(roundId) && isValidId(playerUid);

@@ -132,41 +132,50 @@ export async function submitBuzz(params: {
   playerName: string;
   roundId: number;
   pressedAtMs: number;
-}): Promise<void> {
+}): Promise<'accepted' | 'closed' | 'error'> {
   const { uid, playerName, roundId, pressedAtMs } = params;
   const safeName = sanitizeDisplayName(playerName);
-  if (!safeName || !ID_PATTERN.test(uid)) return;
+  if (!safeName || !ID_PATTERN.test(uid)) return 'error';
 
   const path = `tournaments/${TOURNAMENT_ID}/rounds/${roundId}/buzzes/${uid}`;
   const ref = doc(db, 'tournaments', TOURNAMENT_ID, 'rounds', String(roundId), 'buzzes', uid);
 
-  try {
-    await setDoc(ref, {
-      uid,
-      tournamentId: TOURNAMENT_ID,
-      roundId,
-      playerName: safeName,
-      clientPressedAtMs: Math.round(pressedAtMs),
-      serverCreatedAt: serverTimestamp(),
-    });
-  } catch (error) {
-    const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes('already-exists') || msg.includes('ALREADY_EXISTS')) {
-      return;
-    }
-    if (msg.includes('permission') || msg.includes('PERMISSION_DENIED')) {
-      try {
-        const tSnap = await getDoc(doc(db, 'tournaments', TOURNAMENT_ID));
-        const tData = tSnap.data();
-        if (!tData || tData.roundId !== roundId || tData.status !== 'open') {
-          return;
-        }
-      } catch {
-        // fall through
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await setDoc(ref, {
+        uid,
+        tournamentId: TOURNAMENT_ID,
+        roundId,
+        playerName: safeName,
+        clientPressedAtMs: Math.round(pressedAtMs),
+        serverCreatedAt: serverTimestamp(),
+      });
+      return 'accepted';
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('already-exists') || msg.includes('ALREADY_EXISTS')) {
+        return 'accepted';
       }
+      if (msg.includes('permission') || msg.includes('PERMISSION_DENIED')) {
+        try {
+          const tSnap = await getDoc(doc(db, 'tournaments', TOURNAMENT_ID));
+          const tData = tSnap.data();
+          if (!tData || tData.roundId !== roundId || tData.status !== 'open') {
+            return 'closed';
+          }
+        } catch {
+          // fall through to retry / error handler
+        }
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 150));
+        continue;
+      }
+      handleFirestoreError(error, OperationType.CREATE, path);
     }
-    handleFirestoreError(error, OperationType.CREATE, path);
   }
+  return 'error';
 }
 
 export async function judgeAndResetRound(params: {

@@ -3,26 +3,25 @@ import type { Timestamp } from 'firebase/firestore';
 import { db, getOrCreateClientId, TOURNAMENT_ID } from './firebase';
 
 interface ClockAnchor {
-  baseServerMs: number;
-  basePerfNow: number;
+  offsetMs: number;
   rttMs: number;
   synced: boolean;
 }
 
 let anchor: ClockAnchor = {
-  baseServerMs: Date.now(),
-  basePerfNow: typeof performance !== 'undefined' ? performance.now() : 0,
+  offsetMs: 0,
   rttMs: 0,
   synced: false,
 };
 
 let syncingPromise: Promise<ClockAnchor> | null = null;
 
-async function sampleOnceFromApi(): Promise<{ serverMs: number; perfNow: number; rttMs: number }> {
-  const t0 = performance.now();
+async function sampleOnceFromApi(): Promise<{ offsetMs: number; rttMs: number }> {
+  const perf0 = performance.now();
   const base = import.meta.env.BASE_URL || './';
   const res = await fetch(`${base}api/time`, { cache: 'no-store' });
-  const t1 = performance.now();
+  const perf1 = performance.now();
+  const localNow = Date.now();
   if (!res.ok) {
     throw new Error(`Time sync failed: ${res.status}`);
   }
@@ -34,32 +33,33 @@ async function sampleOnceFromApi(): Promise<{ serverMs: number; perfNow: number;
   if (typeof data.now !== 'number') {
     throw new Error('Invalid time payload');
   }
-  const rttMs = t1 - t0;
+  const rttMs = perf1 - perf0;
+  const estimatedServerNow = data.now + rttMs / 2;
   return {
-    serverMs: data.now + rttMs / 2,
-    perfNow: t1,
+    offsetMs: estimatedServerNow - localNow,
     rttMs,
   };
 }
 
-async function sampleOnceFromFirestore(): Promise<{ serverMs: number; perfNow: number; rttMs: number }> {
+async function sampleOnceFromFirestore(): Promise<{ offsetMs: number; rttMs: number }> {
   const clientId = getOrCreateClientId();
   const ref = doc(db, 'tournaments', TOURNAMENT_ID, 'clock', clientId);
-  const t0 = performance.now();
+  const perf0 = performance.now();
   await setDoc(ref, {
     uid: clientId,
     updatedAt: serverTimestamp(),
   });
   const snap = await getDocFromServer(ref);
-  const t1 = performance.now();
+  const perf1 = performance.now();
+  const localNow = Date.now();
   const ts = snap.data()?.updatedAt as Timestamp | undefined;
   if (!ts) {
     throw new Error('Missing server timestamp');
   }
-  const rttMs = t1 - t0;
+  const rttMs = perf1 - perf0;
+  const estimatedServerNow = ts.toMillis() + rttMs / 2;
   return {
-    serverMs: ts.toMillis() + rttMs / 2,
-    perfNow: t1,
+    offsetMs: estimatedServerNow - localNow,
     rttMs,
   };
 }
@@ -69,7 +69,7 @@ export async function syncServerClock(): Promise<ClockAnchor> {
 
   syncingPromise = (async () => {
     try {
-      const samples: Array<{ serverMs: number; perfNow: number; rttMs: number }> = [];
+      const samples: Array<{ offsetMs: number; rttMs: number }> = [];
       for (let i = 0; i < 3; i++) {
         try {
           const s = await sampleOnceFromApi();
@@ -92,8 +92,7 @@ export async function syncServerClock(): Promise<ClockAnchor> {
         samples.sort((a, b) => a.rttMs - b.rttMs);
         const best = samples[0];
         anchor = {
-          baseServerMs: best.serverMs,
-          basePerfNow: best.perfNow,
+          offsetMs: best.offsetMs,
           rttMs: Math.round(best.rttMs),
           synced: true,
         };
@@ -107,11 +106,15 @@ export async function syncServerClock(): Promise<ClockAnchor> {
   return syncingPromise;
 }
 
+/**
+ * Uses Date.now() + calibrated offsetMs rather than performance.now()
+ * so mobile iOS/iPadOS sleep never freezes the clock anchor.
+ */
 export function getSyncedNowMs(): number {
-  if (!anchor.synced || typeof performance === 'undefined') {
+  if (!anchor.synced) {
     return Date.now();
   }
-  return Math.round(anchor.baseServerMs + (performance.now() - anchor.basePerfNow));
+  return Math.round(Date.now() + anchor.offsetMs);
 }
 
 export function getClockSyncState(): ClockAnchor {
