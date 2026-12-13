@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Lock, RotateCcw, Settings } from 'lucide-react';
+import { Lock, RotateCcw } from 'lucide-react';
 import { getSyncedNowMs } from '../lib/clockSync';
 import { MAX_DISPLAY_NAME_LENGTH } from '../lib/firebase';
 import { registerOrUpdatePlayerName, sanitizeDisplayName, submitBuzz } from '../lib/quizService';
@@ -149,16 +149,10 @@ export function PlayerBuzzerView({
   if (!isReadyScreen || !player) {
     return (
       <div className="min-h-dvh bg-slate-50 flex flex-col justify-between p-6 pt-safe pb-safe">
-        <header className="flex items-center justify-between gap-4 max-w-lg w-full mx-auto">
+        <header className="flex items-center justify-center gap-4 max-w-lg w-full mx-auto min-h-[44px]">
           <span className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
             早押しクイズ大会
           </span>
-          <a
-            href="./owner.html"
-            className="min-h-[44px] px-2 inline-flex items-center text-sm font-medium text-slate-600 hover:text-slate-900 underline underline-offset-4 whitespace-nowrap shrink-0"
-          >
-            主催者ページ
-          </a>
         </header>
 
         <main className="max-w-md w-full mx-auto bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 space-y-6">
@@ -265,14 +259,7 @@ export function PlayerBuzzerView({
           <span className="font-mono-num text-slate-400 whitespace-nowrap">問題数 {questionNumber}</span>
         </div>
 
-        <a
-          href="./owner.html"
-          className="min-h-[44px] px-2 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-300 whitespace-nowrap shrink-0"
-          aria-label="主催者ページ"
-        >
-          <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>主催者</span>
-        </a>
+        <div className="w-[68px] shrink-0" aria-hidden="true" />
       </div>
 
       <main className="flex-1 flex flex-col items-center justify-center py-4 gap-3">

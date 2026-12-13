@@ -52,25 +52,25 @@ export function ScoreScreenView({
   const useCompactBlocks = maxScore > 12;
 
   return (
-    <div className="min-h-dvh bg-slate-950 text-white flex flex-col justify-between px-4 sm:px-8 pt-safe pb-safe select-none">
+    <div className="min-h-dvh bg-white text-slate-900 flex flex-col justify-between px-4 sm:px-8 pt-safe pb-safe select-none">
       {/* Slim Broadcast Header */}
-      <header className="w-full max-w-7xl mx-auto min-h-[56px] flex items-center justify-between gap-4 border-b border-slate-800/80 py-2">
+      <header className="w-full max-w-7xl mx-auto min-h-[56px] flex items-center justify-between gap-4 border-b border-slate-200 py-2">
         <div className="flex items-center gap-4 min-w-0">
-          <h1 className="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-white whitespace-nowrap">
+          <h1 className="font-display text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap">
             早押しクイズ大会
           </h1>
-          <span className="font-mono-num text-sm sm:text-base font-bold text-slate-300 whitespace-nowrap">
+          <span className="font-mono-num text-sm sm:text-base font-bold text-slate-700 whitespace-nowrap">
             問題数 {questionNumber}
           </span>
           {stepPoints > 1 && (
-            <span className="font-mono-num text-xs sm:text-sm text-slate-400 whitespace-nowrap">
+            <span className="font-mono-num text-xs sm:text-sm text-slate-500 whitespace-nowrap">
               □ = {stepPoints}点
             </span>
           )}
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <span className="text-xs sm:text-sm font-semibold text-slate-300 whitespace-nowrap hidden sm:inline">
+          <span className="text-xs sm:text-sm font-semibold text-slate-600 whitespace-nowrap hidden sm:inline">
             {winnerBuzz
               ? `${winnerBuzz.playerName} さんが回答中`
               : tournament?.status === 'paused'
@@ -82,7 +82,7 @@ export function ScoreScreenView({
             type="button"
             onClick={toggleFullscreen}
             aria-label={isFullscreen ? '全画面を終了' : '全画面表示'}
-            className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-slate-200 inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center gap-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             {isFullscreen ? (
               <Minimize2 className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -95,7 +95,7 @@ export function ScoreScreenView({
           <a
             href="./owner.html"
             aria-label="主催者ページ"
-            className="min-h-[44px] px-2.5 inline-flex items-center gap-1 text-xs font-medium text-slate-400 hover:text-white whitespace-nowrap shrink-0"
+            className="min-h-[44px] px-2.5 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900 whitespace-nowrap shrink-0"
           >
             <Settings className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span className="hidden sm:inline">主催者</span>
@@ -107,7 +107,7 @@ export function ScoreScreenView({
       <main className="flex-1 w-full max-w-7xl mx-auto flex flex-col justify-end py-6 sm:py-10 min-h-0">
         {orderedPlayers.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2">
-            <p className="font-display text-2xl sm:text-3xl font-bold text-slate-300">
+            <p className="font-display text-2xl sm:text-3xl font-bold text-slate-800">
               参加者の登録を待っています
             </p>
             <p className="text-sm sm:text-base text-slate-500">
@@ -128,20 +128,20 @@ export function ScoreScreenView({
                   key={p.uid}
                   className={`flex flex-col items-center justify-end min-w-[72px] sm:min-w-[104px] flex-1 max-w-[176px] rounded-2xl px-2 pt-3 pb-2 transition-colors ${
                     isAnswering
-                      ? 'bg-red-950/50 ring-2 ring-red-500'
+                      ? 'bg-red-50 ring-2 ring-red-500'
                       : 'bg-transparent'
                   }`}
                 >
                   {/* Answering indicator & numeric score above the stack */}
                   <div className="mb-3 flex flex-col items-center gap-1 text-center">
                     {isAnswering && (
-                      <span className="text-xs sm:text-sm font-extrabold tracking-wide text-red-400 whitespace-nowrap">
+                      <span className="text-xs sm:text-sm font-extrabold tracking-wide text-red-600 whitespace-nowrap">
                         回答権
                       </span>
                     )}
-                    <span className="font-mono-num text-xl sm:text-3xl font-black text-white tabular-nums whitespace-nowrap">
+                    <span className="font-mono-num text-xl sm:text-3xl font-black text-slate-900 tabular-nums whitespace-nowrap">
                       {safeScore}
-                      <span className="text-xs sm:text-base font-bold text-slate-400 ml-0.5">
+                      <span className="text-xs sm:text-base font-bold text-slate-500 ml-0.5">
                         点
                       </span>
                     </span>
@@ -149,13 +149,7 @@ export function ScoreScreenView({
 
                   {/* Stacked □ blocks growing upward from baseline, connected edge-to-edge */}
                   <div
-                    className={`flex flex-col-reverse items-center justify-start min-h-[48px] ${
-                      blockCount > 0
-                        ? isAnswering
-                          ? 'shadow-[0_0_18px_rgba(239,68,68,0.35)]'
-                          : 'shadow-[0_0_16px_rgba(56,189,248,0.18)]'
-                        : ''
-                    }`}
+                    className="flex flex-col-reverse items-center justify-start min-h-[48px]"
                     aria-label={`${p.displayName} ${safeScore}点`}
                   >
                     {Array.from({ length: blockCount }).map((_, idx) => (
@@ -167,8 +161,8 @@ export function ScoreScreenView({
                             : 'w-10 h-10 sm:w-14 sm:h-14 md:w-16 md:h-16 border-[3px]'
                         } ${idx > 0 ? 'border-b-0' : ''} ${
                           isAnswering
-                            ? 'border-red-300 bg-red-500/35'
-                            : 'border-white/95 bg-sky-400/20'
+                            ? 'border-red-600 bg-red-100'
+                            : 'border-slate-900 bg-sky-100'
                         }`}
                       />
                     ))}
@@ -178,18 +172,18 @@ export function ScoreScreenView({
                           blockCount > 0 ? 'border-b-0' : ''
                         } ${
                           isAnswering
-                            ? 'border-red-300 bg-red-500/20'
-                            : 'border-white/75 bg-sky-400/10'
+                            ? 'border-red-600 bg-red-50'
+                            : 'border-slate-700 bg-sky-50'
                         }`}
                       />
                     )}
                   </div>
 
                   {/* Baseline & Participant Nameplate (A, B, C...) */}
-                  <div className="w-full mt-3 pt-3 border-t-2 border-slate-700 text-center">
+                  <div className="w-full mt-3 pt-3 border-t-2 border-slate-800 text-center">
                     <p
                       className={`font-display text-lg sm:text-2xl md:text-3xl font-black tracking-tight truncate px-1 ${
-                        isAnswering ? 'text-red-300' : 'text-white'
+                        isAnswering ? 'text-red-700' : 'text-slate-900'
                       }`}
                       title={p.displayName}
                     >
@@ -204,7 +198,7 @@ export function ScoreScreenView({
       </main>
 
       {/* Previous Round Outcome Footer */}
-      <footer className="w-full max-w-7xl mx-auto min-h-[28px] text-center text-xs sm:text-sm text-slate-400">
+      <footer className="w-full max-w-7xl mx-auto min-h-[28px] text-center text-xs sm:text-sm text-slate-500">
         {tournament && tournament.lastOutcome !== 'none' && tournament.lastWinnerName ? (
           <span>
             前問結果:{' '}

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Check,
   Disc3,
   Minus,
@@ -12,6 +11,7 @@ import {
   Square,
   Trash2,
   Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { getClockSyncState } from '../lib/clockSync';
@@ -23,12 +23,10 @@ import {
   setTournamentStatus,
 } from '../lib/quizService';
 import {
-  isAudioUnlocked,
   playBuzzSound,
   playCorrectSound,
   playDrumrollSound,
   playIncorrectSound,
-  playVolumePreviewSound,
   stopDrumrollSound,
   unlockQuizAudio,
 } from '../lib/sound';
@@ -43,6 +41,17 @@ interface OrganizerConsoleViewProps {
   onChangeVolume: (next: number) => void;
 }
 
+const ORGANIZER_BUZZ_SOUND_KEY = 'quiz_organizer_buzz_sound_enabled';
+
+function getInitialOrganizerBuzzSound(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.localStorage.getItem(ORGANIZER_BUZZ_SOUND_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
 export function OrganizerConsoleView({
   tournament,
   players,
@@ -54,17 +63,15 @@ export function OrganizerConsoleView({
   const [showResetAllModal, setShowResetAllModal] = useState<boolean>(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isDrumrollPlaying, setIsDrumrollPlaying] = useState<boolean>(false);
-  const [audioReady, setAudioReady] = useState<boolean>(() => isAudioUnlocked());
+  const [ownerBuzzSoundEnabled, setOwnerBuzzSoundEnabled] = useState<boolean>(
+    getInitialOrganizerBuzzSound,
+  );
 
   const lastRungRoundIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     const handleUnlock = () => {
-      void unlockQuizAudio().then((ok) => {
-        if (ok) {
-          setAudioReady(true);
-        }
-      });
+      void unlockQuizAudio();
     };
     window.addEventListener('pointerdown', handleUnlock, { passive: true });
     window.addEventListener('keydown', handleUnlock, { passive: true });
@@ -75,19 +82,28 @@ export function OrganizerConsoleView({
     };
   }, []);
 
-  // Automatically ring the buzz sound on the organizer device when a participant buzzes in
+  // Automatically ring the buzz sound on the organizer device when enabled
   useEffect(() => {
     if (!tournament) return;
     if (sortedBuzzes.length > 0 && lastRungRoundIdRef.current !== tournament.roundId) {
       lastRungRoundIdRef.current = tournament.roundId;
-      playBuzzSound();
+      if (ownerBuzzSoundEnabled) {
+        playBuzzSound();
+      }
     }
-  }, [tournament?.roundId, sortedBuzzes.length]);
+  }, [tournament?.roundId, sortedBuzzes.length, ownerBuzzSoundEnabled]);
 
-  const handleEnableSoundNow = async () => {
-    const ok = await unlockQuizAudio();
-    setAudioReady(ok);
-    playVolumePreviewSound();
+  const handleToggleOrganizerBuzzSound = () => {
+    const next = !ownerBuzzSoundEnabled;
+    setOwnerBuzzSoundEnabled(next);
+    try {
+      window.localStorage.setItem(ORGANIZER_BUZZ_SOUND_KEY, String(next));
+    } catch {
+      // ignore storage error
+    }
+    if (next) {
+      void unlockQuizAudio();
+    }
   };
 
   const handleToggleDrumroll = () => {
@@ -201,13 +217,6 @@ export function OrganizerConsoleView({
 
           <nav className="flex items-center gap-3 sm:gap-5">
             <a
-              href="./index.html"
-              className="min-h-[44px] px-2 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>回答画面</span>
-            </a>
-            <a
               href="./score.html"
               target="_blank"
               rel="noopener noreferrer"
@@ -254,16 +263,28 @@ export function OrganizerConsoleView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {!audioReady && (
-              <button
-                type="button"
-                onClick={() => void handleEnableSoundNow()}
-                className="min-h-[48px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>解答音を有効にする</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleToggleOrganizerBuzzSound}
+              aria-pressed={ownerBuzzSoundEnabled}
+              className={`min-h-[48px] px-4 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                ownerBuzzSoundEnabled
+                  ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                  : 'border border-slate-300 bg-white hover:bg-slate-100 text-slate-600'
+              }`}
+            >
+              {ownerBuzzSoundEnabled ? (
+                <>
+                  <Volume2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>主催者の回答音: ON</span>
+                </>
+              ) : (
+                <>
+                  <VolumeX className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>主催者の回答音: OFF</span>
+                </>
+              )}
+            </button>
 
             <button
               type="button"
